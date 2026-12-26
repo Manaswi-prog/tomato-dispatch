@@ -136,7 +136,7 @@ async function ask(question){
  const thread=chatHistory[o.id]??=[];thread.push(['mine',question]);chat();busy=true;
  try{const result=await api('support/ask','customer',{order_id:o.id,question});thread.push(['',result.answer])}
  catch(e){thread.push(['',e.message])}
- finally{busy=false;if(activePanel==='chat')chat()}
+ finally{busy=false;lockActions(false);if(activePanel==='chat')chat()}
 }
 function routeMap(o){
  const target=places.find(p=>Math.abs(p[1]-o.dropoff.lat)<.00001)||places[0];
@@ -226,6 +226,7 @@ function dashboard(){
  if(rider&&previous&&previous.left!==rider.style.left&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
   rider.animate([{left:previous.left,top:previous.top},{left:rider.style.left,top:rider.style.top}],{duration:1250,easing:'ease-in-out'});
  }
+ if(busy)lockActions(true);
  if(admin&&!simTimer)report();
  if(netError)banner();
 }
@@ -371,6 +372,14 @@ async function action(a,id,el){
  }
  await refresh()
 }
+// Keep the next action disabled until the previous request and view refresh settle.
+// Rerenders from the tracking stream must observe the same pending state.
+function lockActions(pending){
+ for(const button of document.querySelectorAll('.work-grid [data-do="change"],.work-grid [data-do="move"],.work-grid [data-do="take"],.work-grid [data-do="mode"]')){
+   if(pending && !button.disabled){button.dataset.waiting='1';button.disabled=true}
+   if(!pending && button.dataset.waiting){delete button.dataset.waiting;button.disabled=false}
+ }
+}
 document.addEventListener('click',async e=>{
  const el=e.target.closest('[data-do]');if(!el)return;e.preventDefault();
  const {do:a,id}=el.dataset;
@@ -407,11 +416,11 @@ document.addEventListener('click',async e=>{
     return;
  }
  if(a==='confirm-cancel')return panel('cancel','Cancel this order?',`<p>This will end your simulated delivery.</p><div class="stack">${btn('Keep order','close')}${btn('Cancel order','cancel','plain')}</div>`);
- busy=true;el.disabled=true;
+ busy=true;el.disabled=true;lockActions(true);
  try{await action(a,id,el)}
  catch(err){toast(err.message);if(drawer.open){let area=drawer.querySelector('.problem');if(!area){area=document.createElement('p');area.className='problem';drawer.querySelector('.drawer-body').prepend(area)}area.textContent=err.message}
  await refresh().catch(()=>{})}
- finally{busy=false;el.disabled=false}
+ finally{busy=false;el.disabled=false;lockActions(false)}
 });
 document.addEventListener('input',e=>{if(e.target.id==='query'){query=e.target.value;listMenu()}if(e.target.id==='auto')auto=e.target.checked});
 document.addEventListener('submit',e=>{if(e.target.id==='question'){e.preventDefault();ask(e.target.querySelector('input').value)}});
