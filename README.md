@@ -6,7 +6,7 @@ Read [BUILD.md](BUILD.md) for the 12 implementation steps. See [RESULTS.md](RESU
 
 ## Try the Jodhpur storefront
 
-[Open Tomato](https://tomato-api-evaluation.up.railway.app/) · [API docs](https://tomato-api-evaluation.up.railway.app/docs) · [Service health](https://tomato-api-evaluation.up.railway.app/health)
+[Open Tomato](https://tomato-api-evaluation-8174d10f.up.railway.app/) · [API docs](https://tomato-api-evaluation-8174d10f.up.railway.app/docs) · [Service health](https://tomato-api-evaluation-8174d10f.up.railway.app/health)
 
 1. Search the menu, save a dish with the heart or pick a delivery area from the Jodhpur button.
 2. Select **Add**, open **Cart** and choose **Place demo order**. The included mock payment does not charge a card.
