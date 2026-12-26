@@ -9,6 +9,7 @@ from . import config as cfg
 from .auth import User, check
 from .db import transaction
 from .geo import km
+from .routing import prior_stop
 from .orders import get_order
 
 router = APIRouter(tags=["Tracking"])
@@ -29,13 +30,17 @@ def get_tracking(db, order, now):
         return result
     here = (point["lat"], point["lng"])
     target = (order["lat"], order["lng"])
+    first = prior_stop(db, order)
+    origin, distance, overhead = here, 0, 0
     if status == "READY":
         pickup = tuple(db.execute("SELECT lat,lng FROM actors WHERE id=?",
                                   (order["restaurant_id"],)).fetchone())
-        distance = km(*here, *pickup) + km(*pickup, *target)
-        overhead = 120
-    else:
-        distance, overhead = km(*here, *target), 0
+        origin, distance, overhead = pickup, km(*here, *pickup), 120
+    if first:
+        distance += km(*origin, *first)
+        origin = first
+        overhead += 60
+    distance += km(*origin, *target)
     result.update(location=dict(lat=here[0], lng=here[1]), seen_at=point["seen_at"],
                   eta_seconds=overhead + math.ceil(distance * 1.25 * 3600 / 20))
     return result

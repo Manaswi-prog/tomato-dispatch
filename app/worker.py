@@ -4,7 +4,7 @@ import threading
 import time
 from . import config as cfg
 from .db import init, record, transaction, uid
-from .geo import nearest
+from .routing import select_rider
 
 
 def step():
@@ -30,14 +30,17 @@ def step():
             record(db, oid, "EXPIRED", now, pending["rider_id"])
         tried = {r[0] for r in db.execute(
             "SELECT rider_id FROM offers WHERE order_id=? AND round=?", (oid, round_no))}
-        candidate = nearest(db, job["lat"], job["lng"], now, tried, job["demo_rider"])
+        candidate, expanded = select_rider(db, job, now, tried)
         if candidate:
             _, rider, slot = candidate
+            offer_id = uid()
             start = time.time()
             due = start + cfg.OFFER_SECONDS
             db.execute("""INSERT INTO offers(id,order_id,rider_id,slot,round,state,created_at,expires_at)
                           VALUES(?,?,?,?,?,'PENDING',?,?)""",
-                       (uid(), oid, rider, slot, round_no, start, due))
+                       (offer_id, oid, rider, slot, round_no, start, due))
+            if expanded:
+                db.execute("INSERT INTO expanded_offers VALUES(?,?)", (offer_id, expanded))
             record(db, oid, "OFFERED", start, rider)
         else:
             # Delay before starting over so a rider cannot immediately reclaim an expired offer.

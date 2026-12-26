@@ -101,3 +101,10 @@ def health(request: Request):
 
 for module in (actors, orders, payments, dispatch, tracking, support, demo):
     app.include_router(module.router)
+
+
+@app.get("/eval/layout", include_in_schema=False)
+def layout():
+    if not config.EVAL:
+        return error(404, "not_found", "Route disabled")
+    return FileResponse(Path(__file__).with_name("mobile-check.html"))

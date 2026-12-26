@@ -4,6 +4,8 @@ from . import config as cfg
 from .auth import User, check, fail
 from .db import record, transaction
 from .models import Inbox, Order
+from .routing import itinerary, plan_pair
+from pydantic import BaseModel
 from .orders import get_order, public
 
 router = APIRouter(tags=["Dispatch"])
@@ -43,5 +45,32 @@ def accept(id: str, offerId: str, actor: User):
         # The offer retains its original numbered slot through acceptance.
         db.execute("UPDATE offers SET state='ACCEPTED' WHERE id=?", (offerId,))
         db.execute("DELETE FROM jobs WHERE order_id=?", (oid,))
+        plan_pair(db, id, oid)
         record(db, oid, "ASSIGNED", now, id)
         return public(get_order(db, oid))
+
+
+class PendingRoute(BaseModel):
+    offer_id: str
+    order_id: str
+    surge: bool
+    radius_km: float
+
+
+class Route(BaseModel):
+    order_ids: list[str]
+    batched: bool
+    distance_km: float
+
+
+class Itinerary(BaseModel):
+    pending: list[PendingRoute]
+    routes: list[Route]
+
+
+@router.get("/api/riders/{id}/route", response_model=Itinerary)
+def route(id: str, actor: User):
+    """Pending search radii and accepted drop-offs in recommended delivery order."""
+    check(actor, {"rider"}, id)
+    with transaction() as db:
+        return itinerary(db, id, time.time())

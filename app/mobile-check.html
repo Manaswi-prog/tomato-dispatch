@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tomato • Responsive layout check</title>
+<style>
+body{margin:2rem auto;padding:0 1rem;max-width:74rem;font:16px system-ui;color:#10244d;background:#faf9f5}
+h1,h2{margin:0 0 .5rem;color:#073bb7}
+main{display:flex;gap:1rem;flex-wrap:wrap}
+section{max-width:100%;overflow:auto}
+iframe{border:1px solid #becae5;border-radius:1rem;background:white}
+</style>
+<h1>Tomato layout check</h1>
+<p>These are live, interactive previews. The check opens the menu, a dish, cart and view switcher without placing orders.</p>
+<strong id="result" role="status">Checking layouts…</strong>
+<main></main>
+<script type="module">
+async function test([width,height]){
+  const section=document.createElement('section');
+  document.querySelector('main').append(section);
+  const title=document.createElement('h2');
+  title.textContent=width+' × '+height;
+  const status=document.createElement('p');
+  const frame=document.createElement('iframe');
+  frame.width=width; frame.height=height; frame.title=title.textContent;
+  const loaded=new Promise(resolve=>frame.onload=resolve);
+  frame.src='/';
+  section.append(title,status,frame);
+  await loaded;
+  const doc=frame.contentDocument;
+  try {
+    const find=selector=>doc.querySelector(selector);
+    const require=(condition,label)=>{if(!condition)throw new Error(label)};
+    if(!find('.dish .price') || find('.dish .price').textContent==='—'){
+      await new Promise(resolve=>{
+        const observer=new MutationObserver(()=>{
+          if(find('.dish .price')?.textContent.includes('₹')){observer.disconnect();resolve()}
+        });
+        observer.observe(doc.body,{childList:true,subtree:true});
+        setTimeout(()=>{observer.disconnect();resolve()},8000)
+      });
+    }
+    await doc.fonts.ready;
+    const viewport=doc.documentElement.clientWidth;
+    require(doc.defaultView.innerWidth===width,'frame width');
+    require(find('.dish .price')?.textContent.includes('₹'),'menu price');
+    require(doc.documentElement.scrollWidth<=viewport+1,'page overflow');
+    for(const selector of ['.logo','.place','.role','.bag','nav','#query','.explore','.open-dish','.dish .line']){
+      const box=find(selector).getBoundingClientRect();
+      require(box.width>0 && box.height>0 && box.left>=-1 && box.right<=viewport+1,selector+' clipped');
+    }
+    for(const [left,right] of [['.place','.role'],['.role','.bag'],['.section-title h2','.search']]){
+      require(find(left).getBoundingClientRect().right<=find(right).getBoundingClientRect().left+1,left+' overlap')
+    }
+    for(const el of doc.querySelectorAll('.dish .line')){
+      require(el.scrollWidth<=el.clientWidth+1,'price controls overflow')
+    }
+    for(const selector of ['.open-dish','.bag','.role']){
+      find(selector).click();
+      const drawer=find('#drawer[open]');
+      require(drawer && drawer.offsetWidth<=width && drawer.scrollWidth<=drawer.clientWidth+1,selector+' panel');
+      const body=find('.drawer-body');
+      require(body.scrollWidth<=body.clientWidth+1,selector+' content');
+      find('[data-do="close"]').click();
+    }
+    status.textContent='Passed • '+viewport+' px usable width';
+    return true
+  }catch(e){status.textContent='Check failed • '+e.message;return false}
+}
+const results=await Promise.all([[320,640],[390,844],[768,1024]].map(test));
+document.querySelector('#result').textContent=results.filter(Boolean).length+' of 3 layouts passed';
+</script>
+</html>

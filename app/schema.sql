@@ -72,3 +72,18 @@ CREATE TABLE IF NOT EXISTS demo_trips(
     automatic INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS customer_orders ON orders(customer_id, created_at DESC);
+
+-- Offer-time radius survives acceptance. Existing offers default to the base policy.
+CREATE TABLE IF NOT EXISTS expanded_offers(
+    offer_id TEXT PRIMARY KEY REFERENCES offers(id),
+    radius_km REAL NOT NULL
+);
+-- Batches are planned in the same writer transaction as the second acceptance.
+CREATE TABLE IF NOT EXISTS batches(
+    id INTEGER PRIMARY KEY,
+    first_stop TEXT NOT NULL REFERENCES orders(id),
+    second_stop TEXT NOT NULL REFERENCES orders(id),
+    distance_km REAL NOT NULL,
+    CHECK(first_stop<>second_stop)
+);
+CREATE INDEX IF NOT EXISTS second_drop ON batches(second_stop);

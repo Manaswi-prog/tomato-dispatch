@@ -18,8 +18,9 @@ def km(lat, lng, other_lat, other_lng):
     return 2 * EARTH_KM * asin(sqrt(min(1.0, max(0.0, x + y))))
 
 
-def nearest(db, lat, lng, now, excluded, demo_rider=None):
-    angle = cfg.RADIUS / EARTH_KM
+def nearest(db, lat, lng, now, excluded, demo_rider=None, *, radius=None):
+    radius = cfg.RADIUS if radius is None else radius
+    angle = radius / EARTH_KM
     dy = degrees(angle)
     dx = 180 if abs(lat) + dy >= 90 else degrees(asin(min(1, sin(angle)/cos(radians(lat)))))
     # Near the date line, keep the latitude filter and let Haversine handle wraparound.
@@ -45,6 +46,6 @@ def nearest(db, lat, lng, now, excluded, demo_rider=None):
             continue
         distance = km(lat, lng, row["lat"], row["lng"])
         candidate = (distance, row["id"], row["slot"])
-        if distance <= cfg.RADIUS and (best is None or candidate < best):
+        if distance <= radius and (best is None or candidate < best):
             best = candidate
     return best
