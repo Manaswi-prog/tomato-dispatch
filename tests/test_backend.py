@@ -321,3 +321,109 @@ class BackendTests(unittest.IsolatedAsyncioTestCase):
                 self.assertIsNotNone(order["eta_seconds"])
         self.assertIsNone(order["location"])
 
+
+    async def routed_order(self, latitude):
+        point = dict(lat=latitude, lng=CENTER["lng"])
+        order = await post(self.c, "orders", self.user,
+                           dict(restaurant_id=self.kitchen["id"], total=5500, dropoff=point),
+                           headers={"Idempotency-Key": str(latitude)})
+        await prepare(self.c, order, self.kitchen)
+        self.assertTrue(worker.step())
+        offer, = await inbox(self.c, self.near)
+        await accept(self.c, self.near, offer)
+        return order["id"]
+
+    async def routes(self):
+        response = await self.c.get(f"/api/riders/{self.near['id']}/route", headers=auth(self.near))
+        return response.raise_for_status().json()["routes"]
+
+    async def test_batch_orders_by_distance_and_revises_eta(self):
+        self.update("INSERT INTO slots VALUES(?,2)", (self.near["id"],))
+        far = await self.routed_order(23.28)
+        who = {"role":"customer", "sub":self.user["id"]}
+        initial = snapshot(far, who)
+        close = await self.routed_order(23.27)
+        route, = await self.routes()
+        self.assertTrue(route["batched"])
+        self.assertEqual(route["order_ids"], [close, far])
+        self.assertAlmostEqual(route["distance_km"], 2.235, places=2)
+        view = snapshot(far, who)
+        self.assertAlmostEqual(view["eta_seconds"]-initial["eta_seconds"], 60, delta=1)
+        self.assertNotIn(close, str(view))
+        for actor in (self.far, self.user):
+            self.error(await self.c.get(f"/api/riders/{self.near['id']}/route",
+                                        headers=auth(actor)), 403)
+        for oid in (close, far):
+            await stage(self.c, self.near, oid, "PICKED_UP")
+        self.assertEqual(await self.routes(), [route])
+        await stage(self.c, self.near, close, "DELIVERED")
+        self.assertEqual((await self.routes())[0]["order_ids"], [far])
+        self.assertEqual(snapshot(far, who)["eta_seconds"], initial["eta_seconds"] - 120)
+
+    async def test_opposite_directions_do_not_batch(self):
+        self.update("INSERT INTO slots VALUES(?,2)", (self.near["id"],))
+        await self.routed_order(23.28)
+        await self.routed_order(23.24)
+        routes = await self.routes()
+        self.assertEqual(len(routes), 2)
+        self.assertFalse(any(r["batched"] for r in routes))
+
+    async def test_batch_cancellation_and_pickup(self):
+        self.update("INSERT INTO slots VALUES(?,2)", (self.near["id"],))
+        first = await self.routed_order(23.27)
+        second = await self.routed_order(23.28)
+        await stage(self.c, self.kitchen, first, "CANCELLED")
+        self.assertEqual((await self.routes())[0]["order_ids"], [second])
+        await stage(self.c, self.near, second, "PICKED_UP")
+        await self.routed_order(23.275)
+        self.assertEqual(len(await self.routes()), 2)
+
+    async def test_surge_requires_local_backlog_and_a_fresh_spare_slot(self):
+        for rider in (self.near, self.far):
+            await move(self.c, rider, dict(lat=23.315, lng=CENTER["lng"]))
+        self.update("UPDATE positions SET seen_at=0 WHERE pk=(SELECT pk FROM actors WHERE id=?)",
+                    (self.far["id"],))
+        await self.ready()
+        worker.step()
+        self.assertEqual(await inbox(self.c, self.near), [])
+        await self.ready()
+        worker.step()
+        offer, = await inbox(self.c, self.near)
+        self.assertEqual(set(offer), {"offer_id", "order_id"})
+        url = f"/api/riders/{self.near['id']}/route"
+        view = (await self.c.get(url, headers=auth(self.near))).json()
+        self.assertEqual(view["pending"], [dict(**offer, surge=True, radius_km=7.5)])
+        await accept(self.c, self.near, offer)
+        await self.ready()
+        worker.step()
+        self.assertEqual(self.count("SELECT count(*) FROM offers"), 1)
+
+    async def test_backlog_keeps_nearest_rider_and_capacity(self):
+        for _ in range(3):
+            await self.ready()
+        with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
+            list(pool.map(lambda _: worker.step(), range(3)))
+        self.assertEqual(self.count("SELECT rider_id FROM offers ORDER BY created_at LIMIT 1"),
+                         self.near["id"])
+        self.assertEqual(self.count("SELECT count(*) FROM expanded_offers"), 0)
+        self.assertEqual(self.count("SELECT count(*) FROM offers"), 2)
+
+    async def test_write_burst_does_not_starve_dispatch(self):
+        oid = await self.ready()
+        start = threading.Barrier(17)
+        def ping_burst(i):
+            from app.geo import ping
+            start.wait(5)
+            if i == 0:
+                return worker.step()
+            for _ in range(8):
+                with transaction(True) as db:
+                    pk = db.execute("SELECT pk FROM actors WHERE id=?", (self.near["id"],)).fetchone()[0]
+                    ping(db, pk, CENTER["lat"], CENTER["lng"], time.time())
+            return True
+        with concurrent.futures.ThreadPoolExecutor(max_workers=17) as pool:
+            self.assertTrue(all(pool.map(ping_burst, range(17))))
+        offer, = await inbox(self.c, self.near)
+        self.assertEqual(offer["order_id"], oid)
+        self.assertEqual(self.count("SELECT count(*) FROM positions"), 2)
+        self.assertEqual(self.count("SELECT count(*) FROM offers"), 1)
