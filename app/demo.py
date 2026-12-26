@@ -157,7 +157,9 @@ def tick():
     for row in rows:
         try:
             if row["automatic"] and (now-row["seen_at"]>=5 or row["seen_at"]<row["stage_at"]):
-                fraction = min(1, (now-row["stage_at"])/30) if row["status"]=="PICKED_UP" else 0
+                # Slow near the doorstep so the five-second GPS samples capture the approach.
+                progress = min(1.0, max(0.0, (now - row["stage_at"]) / 30))
+                fraction = 1 - (1 - progress) ** 1.5 if row["status"] == "PICKED_UP" else 0.0
                 point = [x+(y-x)*fraction for x,y in zip(KITCHEN,(row["lat"],row["lng"]))]
                 with transaction(True) as db:
                     ping(db,row["courier_pk"],*point,now)
