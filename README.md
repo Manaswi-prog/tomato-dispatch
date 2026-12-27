@@ -4,6 +4,44 @@ A single-host delivery backend for one city. Customers create and track orders, 
 
 Read [BUILD.md](BUILD.md) for the 12 implementation steps. See [RESULTS.md](RESULTS.md) for live checks and local database audits.
 
+## Reviewer guide
+
+Start with [ARCHITECTURE.md](ARCHITECTURE.md) for the diagram, data model, race handling and trade-offs. [RESULTS.md](RESULTS.md) separates local database audits from hosted checks. The deployment is for synthetic evaluation only.
+
+### Test logins
+
+| Role | How to test |
+|---|---|
+| Customer | Open the storefront in a fresh browser. Add a thali to the cart and place a demo order. No sign-in is required. |
+| Restaurant | Turn off automatic delivery before placing the order. Use the role menu in the same browser to accept the paid order and mark it ready. |
+| Rider | Switch to Rider, accept the pending offer, pick up, move and deliver. |
+| Admin | Switch to Admin to see this demo session's history and simulator. For the protected admin API, an operator runs `python -m scripts.admin` on their own instance. |
+
+For independent API clients, [create evaluation actors](#1-get-evaluation-tokens) and pass the returned 24-hour JWTs as bearer tokens. There are no fixed test passwords. The public hook never issues an admin token. [Run locally](#run-locally) uses [`.env.example`](.env.example) to generate a private local JWT signing key. The shared webhook value in the template is the public test fixture required by the brief. Keep the generated `.env` out of Git.
+
+### Feature status
+
+| Requirement | Status and verification |
+|---|---|
+| M1 · JWT roles, validation and errors | Implemented. Access checks and invalid requests covered by integration tests. |
+| M2 · State changes and idempotency | Implemented. Tests cover concurrent creates, payment gating and cancellation. |
+| M3 · Location ingestion | Implemented. Latest-fix storage, R-tree search and the 60-second cutoff are tested. |
+| M4 · Asynchronous dispatch | Implemented. Tests cover competing workers, capacity and late acceptance. The full hosted 300-order workload remains unverified. |
+| M5 · Live tracking | Implemented. SSE snapshots, GPS movement and ETA updates are exercised by the HTTP demo. |
+| M6 · Mock payments | Implemented. Tests cover raw-body HMAC, freshness, replay and amount checks. |
+| M7 · Grounded support | Implemented with a local intent classifier and authorized data tools. Delay codes describe observed conditions. |
+| G1 and G2 | 20 integration tests pass locally. The default simulator runs 200 orders and 100 riders. |
+| Bonus | Two-stop routing, demand-based radius expansion and per-actor support rate limiting are implemented. |
+
+### AI usage log
+
+| Work phase | Assistance and verification |
+|---|---|
+| Design and implementation | ChatGPT and Codex helped interpret the brief, design the schema and queue, write backend code, and implement the Jodhpur-themed storefront. AI-generated illustrations are used for the storefront. |
+| Testing and debugging | Codex wrote and ran integration tests, simulated orders, inspected Railway results, and revised writer scheduling, rider controls and the workload client. The [test report](RESULTS.md) includes the failed hosted run and local follow-up. |
+| Deployment and documentation | Codex assisted with GitHub changes, Railway configuration, API documentation and the architecture guide. The application uses a local classifier for support and reads actual order data. |
+
+
 ## Try the Jodhpur storefront
 
 [Open Tomato](https://tomato-api-evaluation-8174d10f.up.railway.app/) · [API docs](https://tomato-api-evaluation-8174d10f.up.railway.app/docs) · [Service health](https://tomato-api-evaluation-8174d10f.up.railway.app/health) · [Check mobile layouts](https://tomato-api-evaluation-8174d10f.up.railway.app/eval/layout)
