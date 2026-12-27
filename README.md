@@ -2,11 +2,11 @@
 
 A single-host delivery backend for one city. Customers create and track orders, restaurants prepare them, and riders receive time-limited offers. The API and a background queue worker can run in one process.
 
-Read [BUILD.md](BUILD.md) for the 12 implementation steps. See [RESULTS.md](RESULTS.md) for measured local runs.
+Read [BUILD.md](BUILD.md) for the 12 implementation steps. See [RESULTS.md](RESULTS.md) for live checks and local database audits.
 
 ## Try the Jodhpur storefront
 
-[Open Tomato](https://tomato-api-evaluation-8174d10f.up.railway.app/) · [API docs](https://tomato-api-evaluation-8174d10f.up.railway.app/docs) · [Service health](https://tomato-api-evaluation-8174d10f.up.railway.app/health)
+[Open Tomato](https://tomato-api-evaluation-8174d10f.up.railway.app/) · [API docs](https://tomato-api-evaluation-8174d10f.up.railway.app/docs) · [Service health](https://tomato-api-evaluation-8174d10f.up.railway.app/health) · [Check mobile layouts](https://tomato-api-evaluation-8174d10f.up.railway.app/eval/layout)
 
 1. Search the menu, save a dish with the heart or pick a delivery area from the Jodhpur button.
 2. Select **Add**, open **Cart** and choose **Place demo order**. The included mock payment does not charge a card.
@@ -69,6 +69,7 @@ Except for public web assets, demo bootstrap, health, docs, the isolated seed ho
 | GET /api/orders/{id} | Owning customer, restaurant, assigned rider or admin |
 | POST /api/riders/{id}/location | Same rider. Send lat and lng every five seconds |
 | GET /api/riders/{id}/offers | Same rider. Only pending, unexpired offers |
+| GET /api/riders/{id}/route | Same rider. Pending search radii and the planned drop-off sequence for accepted orders |
 | POST /api/riders/{id}/offers/{offerId}/accept | Same rider. No body. Returns the assigned order |
 | GET /api/orders/{id}/track | Customer owner or admin. SSE snapshots with location and ETA |
 | POST /api/support/ask | Customer owner or admin. Body contains order_id and question |
@@ -145,6 +146,20 @@ The worker runs independently of HTTP. It looks up due jobs every 100 ms when id
 
 A job, its order and its reservation share a transaction. A job row stays durable until assignment or cancellation. Indexed predicates enforce at most one live offer per order and per numbered rider slot. The permanent assignment event also has a unique order index. Acceptance reads the clock under the same writer lock used by expiry and cancellation. Concurrent losers receive 409. A late accept is rejected even before worker cleanup.
 
+**Busy periods.** If no fresh, eligible local slot remains and at least two unreserved READY orders have nearby pickups, dispatch searches up to 1.5 times the base radius (7.5 km by default, capped at 100 km). Distance still determines the winner. Capacity, expiry, previous attempts and demo isolation still apply. Prices stay fixed.
+
+**Two deliveries in one trip.** When a rider accepts a second order from the same kitchen before pickup, the server compares both delivery sequences using straight-line distance. It groups the orders only if the shorter route adds at most 1 km and 25% to the longer direct trip. Other orders retain individual routes. A cancellation or delivery removes that stop immediately. The recommended sequence is advisory. Each order still has its own acceptance, pickup and delivery actions.
+
+Call `GET /api/riders/{id}/route` with that rider's bearer token. The existing offers response stays unchanged. An example route after both acceptances follows.
+
+```json
+{"pending":[],"routes":[{"order_ids":["closer","farther"],"batched":true,"distance_km":2.235}]}
+```
+
+Pending entries contain `offer_id`, `order_id`, `surge` and `radius_km`. Route distance starts at the pickup location. Test with a capacity-two rider, two paid orders from a single kitchen and drop-offs 0.01 and 0.02 degrees north of that kitchen.
+
+**Write contention.** Each thread reuses its SQLite connection. A first-in, first-out queue within the process grants one writer a turn at a time. SQLite still arbitrates between processes through `BEGIN IMMEDIATE`. A dispatch turn processes at most eight jobs and stops taking more work after 20 ms. Readers use WAL snapshots. The database still enforces unique live slots and a single assignment per order.
+
 ### 5. Tracking and support
 
 ```sh
@@ -159,11 +174,11 @@ data: {"id":"o1","status":"PICKED_UP","paid":true,"rider_id":"r1","location":{"l
 
 ```
 
-The first snapshot is immediate. Each subscriber reads current state every half second and receives changed snapshots, so intermediate updates can coalesce. Keepalive comments arrive about every 12 seconds when idle. The stream ends at a terminal status or token expiry. Reconnect for latest state, with no historical replay. Browser clients can use streaming fetch to pass the Authorization header. Coordinates disappear when stale or terminal. The estimated speed is 20 km/h, with 1.25 times straight-line distance and a two-minute pickup allowance. Traffic and multi-stop detours are outside this model.
+The first snapshot is immediate. Each subscriber reads current state every half second and receives changed snapshots, so intermediate updates can coalesce. Keepalive comments arrive about every 12 seconds when idle. The stream ends at a terminal status or token expiry. Reconnect for latest state, with no historical replay. Browser clients can use streaming fetch to pass the Authorization header. Coordinates disappear when stale or terminal. The estimated speed is 20 km/h, with 1.25 times straight-line distance and a two-minute pickup allowance. For the second delivery in a batch, the ETA includes the route via the first stop and one minute for handoff while that stop remains active. The customer does not receive the other address. Traffic and road restrictions are outside the model.
 
 Ask `{"order_id":"o1","question":"Where is my order?"}` or `{"order_id":"o1","question":"Why is it late?"}`. A small local Naive Bayes text classifier selects the intent. The handlers call authorized Python tools get_order, get_tracking and classify_delay. The response lists tools, observed status, ETA and a templated answer. Unknown questions can trigger a clarification. There is no remote LLM. Test the admin overview with GET /api/admin/delays.
 
-Delay codes are observations. A paid PLACED order pending 5 minutes, 20 minutes in preparation, 60 seconds without assignment, 10 minutes awaiting pickup after assignment and 30 minutes in transit each trigger distinct codes. The PLACED timer starts at placement. Missing payment and stale GPS have separate codes. These thresholds do not measure a promised delivery deadline. The support endpoint enforces 30 requests per actor per fixed minute by default. Request 31 returns 429. This is the implemented bonus feature.
+Delay codes are observations. A paid PLACED order pending 5 minutes, 20 minutes in preparation, 60 seconds without assignment, 10 minutes awaiting pickup after assignment and 30 minutes in transit each trigger distinct codes. The PLACED timer starts at placement. Missing payment and stale GPS have separate codes. These thresholds do not measure a promised delivery deadline. The support endpoint enforces 30 requests per actor per fixed minute by default. Request 31 returns 429.
 
 ## Run race and load checks
 
@@ -198,4 +213,4 @@ Set JWT_SECRET privately to a freshly generated random value of at least 32 byte
 
 This reference service uses one local SQLite writer, latest-position storage and snapshot-based SSE. Deploy on one host with a SQLite build containing the [WAL reset fix](https://sqlite.org/wal.html#the_wal_reset_bug). Do not share the WAL file over a network filesystem. Watch queue lag, p95 offer time, SQLite busy errors and subscriber counts. Add operational monitoring, backups, retention, access controls and a real identity provider before real customer use.
 
-For multi-host scale, migrate the order and capacity transactions to PostgreSQL with locked due jobs and consistent row lock order. Keep the database uniqueness rules. Move location preselection to Redis GEO with freshness timestamps and cleanup. Fan out committed changes via a broker. Re-run tests with real traffic distributions, especially large numbers of SSE clients. Two simultaneous deliveries are supported by capacity. Route-optimized batching and surge-aware assignment are not implemented.
+For multi-host scale, migrate the order and capacity transactions to PostgreSQL with locked due jobs and consistent row lock order. Keep the database uniqueness rules. Move location preselection to Redis GEO with freshness timestamps and cleanup. Fan out committed changes via a broker. Re-run tests with real traffic distributions, especially large numbers of SSE clients.

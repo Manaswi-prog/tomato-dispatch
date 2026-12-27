@@ -1034,6 +1034,114 @@
         }
       }
     },
+    "/api/riders/{id}/route": {
+      "get": {
+        "tags": [
+          "Dispatch"
+        ],
+        "summary": "Route",
+        "description": "Pending search radii and accepted drop-offs in recommended delivery order.",
+        "operationId": "route_api_riders__id__route_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Itinerary"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        }
+      }
+    },
     "/api/orders/{id}/track": {
       "get": {
         "tags": [
@@ -2204,6 +2312,30 @@
         ],
         "title": "Item"
       },
+      "Itinerary": {
+        "properties": {
+          "pending": {
+            "items": {
+              "$ref": "#/components/schemas/PendingRoute"
+            },
+            "type": "array",
+            "title": "Pending"
+          },
+          "routes": {
+            "items": {
+              "$ref": "#/components/schemas/Route"
+            },
+            "type": "array",
+            "title": "Routes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "pending",
+          "routes"
+        ],
+        "title": "Itinerary"
+      },
       "Mode": {
         "properties": {
           "automatic": {
@@ -2359,6 +2491,34 @@
         ],
         "title": "Order"
       },
+      "PendingRoute": {
+        "properties": {
+          "offer_id": {
+            "type": "string",
+            "title": "Offer Id"
+          },
+          "order_id": {
+            "type": "string",
+            "title": "Order Id"
+          },
+          "surge": {
+            "type": "boolean",
+            "title": "Surge"
+          },
+          "radius_km": {
+            "type": "number",
+            "title": "Radius Km"
+          }
+        },
+        "type": "object",
+        "required": [
+          "offer_id",
+          "order_id",
+          "surge",
+          "radius_km"
+        ],
+        "title": "PendingRoute"
+      },
       "Point": {
         "properties": {
           "lat": {
@@ -2404,6 +2564,32 @@
           "capacity"
         ],
         "title": "Rider"
+      },
+      "Route": {
+        "properties": {
+          "order_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Order Ids"
+          },
+          "batched": {
+            "type": "boolean",
+            "title": "Batched"
+          },
+          "distance_km": {
+            "type": "number",
+            "title": "Distance Km"
+          }
+        },
+        "type": "object",
+        "required": [
+          "order_ids",
+          "batched",
+          "distance_km"
+        ],
+        "title": "Route"
       },
       "Seed": {
         "properties": {
