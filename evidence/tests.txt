@@ -1,16 +1,25 @@
 test_auth_and_validation (tests.test_backend.BackendTests.test_auth_and_validation) ... ok
+test_backlog_keeps_nearest_rider_and_capacity (tests.test_backend.BackendTests.test_backlog_keeps_nearest_rider_and_capacity) ... ok
+test_batch_cancellation_and_pickup (tests.test_backend.BackendTests.test_batch_cancellation_and_pickup) ... ok
+test_batch_orders_by_distance_and_revises_eta (tests.test_backend.BackendTests.test_batch_orders_by_distance_and_revises_eta) ... ok
 test_cancellation_closes_pending_offer (tests.test_backend.BackendTests.test_cancellation_closes_pending_offer) ... ok
 test_capacity_race_and_release (tests.test_backend.BackendTests.test_capacity_race_and_release) ... ok
+test_demo_automatic_delivery (tests.test_backend.BackendTests.test_demo_automatic_delivery) ... ok
+test_demo_isolation_and_manual_controls (tests.test_backend.BackendTests.test_demo_isolation_and_manual_controls) ... ok
 test_grounded_tools_tracking_and_admin (tests.test_backend.BackendTests.test_grounded_tools_tracking_and_admin) ... ok
 test_late_accept_before_cleanup_then_next_rider (tests.test_backend.BackendTests.test_late_accept_before_cleanup_then_next_rider) ... ok
 test_offline_no_rider_retry_and_restart (tests.test_backend.BackendTests.test_offline_no_rider_retry_and_restart) ... ok
+test_opposite_directions_do_not_batch (tests.test_backend.BackendTests.test_opposite_directions_do_not_batch) ... ok
 test_parallel_idempotency_and_key_scope (tests.test_backend.BackendTests.test_parallel_idempotency_and_key_scope) ... ok
 test_payment_and_state_guards (tests.test_backend.BackendTests.test_payment_and_state_guards) ... ok
 test_routes_and_eval_flag (tests.test_backend.BackendTests.test_routes_and_eval_flag) ... ok
+test_storefront_and_flag (tests.test_backend.BackendTests.test_storefront_and_flag) ... ok
 test_support_rate_limit (tests.test_backend.BackendTests.test_support_rate_limit) ... ok
+test_surge_requires_local_backlog_and_a_fresh_spare_slot (tests.test_backend.BackendTests.test_surge_requires_local_backlog_and_a_fresh_spare_slot) ... ok
 test_worker_and_accept_races (tests.test_backend.BackendTests.test_worker_and_accept_races) ... ok
+test_write_burst_does_not_starve_dispatch (tests.test_backend.BackendTests.test_write_burst_does_not_starve_dispatch) ... ok
 
 ----------------------------------------------------------------------
-Ran 11 tests in 1.009s
+Ran 20 tests in 4.433s
 
 OK

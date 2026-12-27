@@ -1,0 +1,10 @@
+{
+  "riders": 100,
+  "orders": 300,
+  "assigned": 300,
+  "delivered": 300,
+  "peak": 2,
+  "pings": 1982,
+  "other_orders_ignored": 11,
+  "elapsed_ms": 106536
+}

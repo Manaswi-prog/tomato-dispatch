@@ -1,0 +1,93 @@
+{
+  "date": "2026-12-26",
+  "application_commit": "5dcf5006b092cbf8e15ba2d900391548bcb8b59c",
+  "public_origin": "https://tomato-api-evaluation-8174d10f.up.railway.app",
+  "checks": {
+    "api-health": {
+      "status": "VERIFIED",
+      "evidence": 200
+    },
+    "order-and-tracking": {
+      "status": "VERIFIED",
+      "evidence": [
+        "goto /",
+        "expectText \"Our menu\"",
+        "click .dish [data-do=\"add\"][data-id=\"THALI\"]",
+        "click button.bag",
+        "expectText #drawer \"Place demo order · ₹150\"",
+        "click #drawer [data-do=\"checkout\"]",
+        "expectText .actions \"Mock payment confirmed\"",
+        "expectText .tracker \"On the way\"",
+        "expectSelector #moving",
+        "expectText .eta \"Under a minute\"",
+        "expectText .tracker h3 \"Delivered\"",
+        "click #chat-launch",
+        "click #drawer [data-do=\"ask\"][data-id=\"Where is my order?\"]",
+        "expectText #messages \"Your order is DELIVERED\""
+      ]
+    },
+    "dispatch-roles": {
+      "status": "VERIFIED",
+      "evidence": [
+        "goto /",
+        "expectText \"Our menu\"",
+        "click .dish [data-do=\"add\"][data-id=\"THALI\"]",
+        "click button.bag",
+        "expectText #drawer \"Place demo order · ₹150\"",
+        "click #auto",
+        "click #drawer [data-do=\"checkout\"]",
+        "click .role-tabs [data-id=\"restaurant\"]",
+        "click [data-do=\"change\"][data-id=\"ACCEPTED\"]",
+        "click [data-do=\"change\"][data-id=\"READY\"]",
+        "click .role-tabs [data-id=\"rider\"]",
+        "click [data-do=\"take\"]",
+        "click [data-do=\"change\"][data-id=\"PICKED_UP\"]",
+        "click [data-do=\"move\"]",
+        "click [data-do=\"change\"][data-id=\"DELIVERED\"]",
+        "expectText .work-grid \"Order delivered\"",
+        "click button.role",
+        "click .choice[data-id=\"admin\"]",
+        "expectText .sim \"200 orders · 100 riders\"",
+        "expectText .record \"Delivered\""
+      ]
+    },
+    "mobile-layouts": {
+      "status": "VERIFIED",
+      "evidence": [
+        "goto /eval/layout",
+        "expectText #result \"3 of 3 layouts passed\""
+      ]
+    },
+    "two-drops-and-surge": {
+      "status": "VERIFIED",
+      "evidence": "Two orders optimised, extra slot blocked and 7.5 km surge verified"
+    },
+    "evaluator-flow": {
+      "status": "VERIFIED",
+      "evidence": "Docs, evaluator accounts, order retries, signed payment and replay, dispatch, offer acceptance and order support passed."
+    },
+    "http-server-errors": {
+      "status": "VERIFIED",
+      "evidence": {
+        "samples": 7435,
+        "server_errors": 0,
+        "window": {
+          "end": "2026-12-26T17:26:54.097Z",
+          "start": "2026-12-26T17:21:45.916Z"
+        }
+      }
+    },
+    "fleet-300": {
+      "status": "FAILED",
+      "evidence": "Error: set mismatch"
+    }
+  },
+  "diagnosis": {
+    "source": "Successful POST status requests grouped by order ID across the failed and fixed releases. The other checks include two complete routing orders, an API flow, a manual delivery and two cancellations.",
+    "order_ids_with_4_status_updates": 299,
+    "order_ids_with_3_status_updates": 2,
+    "order_ids_with_2_status_updates": 16,
+    "overlap_with_previous_deployment_in_last_group": 11,
+    "new_orders_with_only_two_updates": 5
+  }
+}

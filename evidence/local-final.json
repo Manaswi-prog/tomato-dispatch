@@ -1,0 +1,17 @@
+{
+  "riders": 100,
+  "orders": 300,
+  "assigned": 300,
+  "delivered": 300,
+  "peak": 2,
+  "pings": 1749,
+  "elapsed_ms": 95960,
+  "commit_audit": {
+    "duplicate_assignments": 0,
+    "capacity_violations": 0,
+    "peak_active_per_rider": 2,
+    "ready_to_offer_p95_s": 1.069,
+    "ready_to_offer_max_s": 2.578,
+    "ready_to_accept_p95_s": 5.991
+  }
+}
